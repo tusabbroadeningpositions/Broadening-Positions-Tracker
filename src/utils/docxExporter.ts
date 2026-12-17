@@ -2,6 +2,7 @@ import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { ARMY_VACANCY_TEMPLATE_BASE64 } from "../data/announcementTemplate";
 import { APPLICATION_MEMO_TEMPLATE_BASE64 } from "../data/applicationMemoTemplate";
+import { GeneralMemoData } from "../types";
 
 export interface ApplicationMemoData {
   memoDate: string; // e.g. "14 August 2026"
@@ -960,6 +961,296 @@ export const downloadApplicationMemo = async (data: ApplicationMemoData) => {
 
   } catch (err) {
     console.error("Failed to generate application memo:", err);
+    alert("Error generating document: " + (err instanceof Error ? err.message : String(err)));
+  }
+};
+
+export const indexToSubparagraphLetter = (index: number): string => {
+  let n = index;
+  let result = "";
+  while (n >= 0) {
+    result = String.fromCharCode(97 + (n % 26)) + result;
+    n = Math.floor(n / 26) - 1;
+  }
+  return result;
+};
+
+export const generateGeneralMemoBlob = (data: GeneralMemoData): Blob => {
+  const bytes = base64ToUint8Array(ARMY_VACANCY_TEMPLATE_BASE64);
+  const zip = new PizZip(bytes.buffer);
+
+  const officeSymbol = (data.officeSymbol || "").trim() || "ANAB";
+  const memoDate = (data.memoDate || "").trim() || formatDateToMilitary(new Date());
+  const rawSubject = (data.subject || "").trim().replace(/^SUBJECT:\s*/i, "").trim() || "Memorandum";
+  const cleanSubject = ensureTwoSpacesAfterSentence(rawSubject);
+
+  const memoThru = (data.memoThru || "").trim().replace(/^MEMORANDUM\s+THRU\s+/i, "").trim();
+  const rawMemoFor = (data.memoFor || "").trim();
+  const memoForLine = data.isMemorandumForRecord
+    ? "MEMORANDUM FOR RECORD"
+    : /^MEMORANDUM\s+FOR\b/i.test(rawMemoFor)
+    ? rawMemoFor
+    : `MEMORANDUM FOR ${rawMemoFor || "RECORD"}`;
+
+  const signerNameCaps = (data.signerNameCaps || "").trim().toUpperCase();
+  const signerRank = (data.signerRank || "").trim();
+  const signerTitle = (data.signerTitle || "").trim();
+
+  // Process headers (preserve Page 1 header3.xml letterhead; update & clean continuation headers)
+  Object.keys(zip.files).forEach((filename) => {
+    if (filename.startsWith("word/header") && filename.endsWith(".xml") && !filename.includes("_rels/")) {
+      let xmlText = zip.files[filename].asText();
+      if (!/<w:tbl\b|<w:drawing\b/i.test(xmlText)) {
+        xmlText = xmlText.replace(/>ANAB<\/w:t>/g, `>${escapeXml(officeSymbol)}</w:t>`);
+        xmlText = xmlText.replace(
+          /SUBJECT:\s+Vacancy Announcement for \[Position Title\]/g,
+          `SUBJECT:  ${escapeXml(cleanSubject)}`
+        );
+        xmlText = cleanHeaderXml(xmlText);
+        zip.file(filename, xmlText);
+      }
+    }
+  });
+
+  let docXml = zip.files["word/document.xml"].asText();
+  docXml = docXml.replace(/w:top="35pt"/g, 'w:top="72pt"');
+
+  const arialRPr = `<w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr>`;
+  const buildArialRuns = (text: string): string => {
+    const lines = text.split(/\r?\n/);
+    return lines
+      .map((line, idx) => {
+        const prefix = idx > 0 ? `<w:r>${arialRPr}<w:br/></w:r>` : "";
+        return `${prefix}<w:r>${arialRPr}<w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r>`;
+      })
+      .join("");
+  };
+
+  // 1. Office Symbol (2B9AC5D0)
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC5D0"[^>]*>[\s\S]*?<\/w:p>/,
+    `<w:p w14:paraId="2B9AC5D0" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr>${arialRPr}</w:pPr>${buildArialRuns(officeSymbol)}</w:p>`
+  );
+
+  // 2. Date (2B9AC5D2)
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC5D2"[^>]*>[\s\S]*?<\/w:p>/,
+    `<w:p w14:paraId="2B9AC5D2" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:jc w:val="end"/>${arialRPr}</w:pPr>${buildArialRuns(memoDate)}</w:p>`
+  );
+
+  // 3. Optional MEMORANDUM THRU row before MEMORANDUM FOR row (2B9AC5D7)
+  if (memoThru) {
+    const thruText = /^MEMORANDUM\s+THRU\b/i.test(memoThru) ? memoThru : `MEMORANDUM THRU ${memoThru}`;
+    const thruRowXml = `<w:tr w:rsidR="00A26D17" w14:paraId="${generateHexId()}" w14:textId="77777777"><w:tc><w:tcPr><w:tcW w:w="10.0%" w:type="pct"/><w:tcBorders><w:top w:val="nil"/><w:start w:val="nil"/><w:bottom w:val="nil"/><w:end w:val="nil"/></w:tcBorders><w:tcMar><w:top w:w="0pt" w:type="dxa"/><w:start w:w="0pt" w:type="dxa"/><w:bottom w:w="0pt" w:type="dxa"/><w:end w:w="0pt" w:type="dxa"/></w:tcMar></w:tcPr><w:p w14:paraId="${generateHexId()}" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A77B3E"><w:pPr>${arialRPr}</w:pPr></w:p><w:p w14:paraId="${generateHexId()}" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr>${arialRPr}</w:pPr>${buildArialRuns(thruText)}</w:p></w:tc></w:tr>`;
+    docXml = docXml.replace(
+      /(<w:tr\b[^>]*w14:paraId="2B9AC5D7"[^>]*>)/,
+      `${thruRowXml}$1`
+    );
+  }
+
+  // 4. MEMORANDUM FOR (2B9AC5D6)
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC5D6"[^>]*>[\s\S]*?<\/w:p>/,
+    `<w:p w14:paraId="2B9AC5D6" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr>${arialRPr}</w:pPr>${buildArialRuns(memoForLine)}</w:p>`
+  );
+
+  // 5. SUBJECT:  ... (2B9AC5D9 - keep Heading1 style so STYLEREF header picks it up)
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC5D9"[^>]*>[\s\S]*?<\/w:p>/,
+    `<w:p w14:paraId="2B9AC5D9" w14:textId="209B2CCE" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr><w:t xml:space="preserve">SUBJECT:  ${escapeXml(cleanSubject)}</w:t></w:r></w:p>`
+  );
+
+  // 6. Body Paragraphs -> Subparagraphs (a, b, c) -> Sub-subparagraphs ((1), (2), (3))
+  const activeParagraphs = (data.paragraphs || [])
+    .map((p) => {
+      const activeSubs = (p.subparagraphs || [])
+        .map((s) => {
+          const activeItems = (s.items || []).filter((it) => it.text && it.text.trim() !== "");
+          return { ...s, items: activeItems };
+        })
+        .filter((s) => (s.text && s.text.trim() !== "") || s.items.length > 0);
+      return { ...p, subparagraphs: activeSubs };
+    })
+    .filter((p) => (p.text && p.text.trim() !== "") || p.subparagraphs.length > 0);
+
+  const shouldNumberMain =
+    activeParagraphs.length > 1 ||
+    (activeParagraphs.length === 1 && activeParagraphs[0].subparagraphs.length > 0) ||
+    Boolean(data.numberSingleParagraph);
+
+  const bodyNodes: string[] = [];
+
+  const makeBodyPara = (text: string, indentXml = ""): string => {
+    return `<w:p w14:paraId="${generateHexId()}" w14:textId="${generateHexId()}" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/>${indentXml}${arialRPr}</w:pPr>${buildArialRuns(text)}</w:p>`;
+  };
+
+  activeParagraphs.forEach((para, pIdx) => {
+    if (pIdx > 0) {
+      bodyNodes.push(generateSpacerXml());
+    }
+
+    const rawMain = (para.text || "").trim().replace(/^\d+\.\s*/, "");
+    const formattedMain = ensureTwoSpacesAfterSentence(rawMain);
+    const mainText = shouldNumberMain
+      ? `${pIdx + 1}.  ${formattedMain}`.trimEnd()
+      : formattedMain;
+
+    bodyNodes.push(makeBodyPara(mainText));
+
+    para.subparagraphs.forEach((sub, sIdx) => {
+      bodyNodes.push(generateSpacerXml());
+      const letter = indexToSubparagraphLetter(sIdx);
+      const rawSub = (sub.text || "").trim().replace(/^[a-z]+\.\s*/i, "");
+      const formattedSub = ensureTwoSpacesAfterSentence(rawSub);
+      const subText = `${letter}.  ${formattedSub}`.trimEnd();
+
+      bodyNodes.push(makeBodyPara(subText, `<w:ind w:firstLine="18pt"/>`));
+
+      sub.items.forEach((item, iIdx) => {
+        bodyNodes.push(generateSpacerXml());
+        const rawItem = (item.text || "").trim().replace(/^\(\d+\)\s*/, "");
+        const formattedItem = ensureTwoSpacesAfterSentence(rawItem);
+        const itemText = `(${iIdx + 1})  ${formattedItem}`.trimEnd();
+
+        bodyNodes.push(makeBodyPara(itemText, `<w:ind w:firstLine="36pt"/>`));
+      });
+    });
+  });
+
+  if (bodyNodes.length === 0) {
+    bodyNodes.push(makeBodyPara(""));
+  }
+
+  const bodyStartIdx = docXml.indexOf('<w:p w14:paraId="2B9AC5DD"');
+  const bodyEndIdx = docXml.indexOf('<w:p w14:paraId="2B9AC5FC"');
+  if (bodyStartIdx !== -1 && bodyEndIdx !== -1 && bodyEndIdx > bodyStartIdx) {
+    docXml = docXml.slice(0, bodyStartIdx) + bodyNodes.join("") + docXml.slice(bodyEndIdx);
+  }
+
+  // 7. Signature Block (2B9AC603, 2B9AC604, 2B9AC605)
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC603"[^>]*>[\s\S]*?<\/w:p>/,
+    signerNameCaps
+      ? `<w:p w14:paraId="2B9AC603" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/>${arialRPr}</w:pPr>${buildArialRuns(signerNameCaps)}</w:p>`
+      : ""
+  );
+
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC604"[^>]*>[\s\S]*?<\/w:p>/,
+    signerRank
+      ? `<w:p w14:paraId="2B9AC604" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/>${arialRPr}</w:pPr>${buildArialRuns(signerRank)}</w:p>`
+      : ""
+  );
+
+  docXml = docXml.replace(
+    /<w:p\b[^>]*w14:paraId="2B9AC605"[^>]*>[\s\S]*?<\/w:p>/,
+    signerTitle
+      ? `<w:p w14:paraId="2B9AC605" w14:textId="77777777" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/>${arialRPr}</w:pPr>${buildArialRuns(signerTitle)}</w:p>`
+      : ""
+  );
+
+  zip.file("word/document.xml", docXml);
+
+  return zip.generate({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    compression: "DEFLATE",
+  });
+};
+
+export const downloadGeneralMemo = async (data: GeneralMemoData) => {
+  try {
+    const blob = generateGeneralMemoBlob(data);
+    const safeSubject = (data.subject || "Memorandum")
+      .replace(/^SUBJECT:\s*/i, "")
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, "_")
+      .slice(0, 48) || "Memorandum";
+    const filename = `Army_Memo_${safeSubject}.docx`;
+
+    const reader = new FileReader();
+    const base64Promise = new Promise<string>((resolve) => {
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+    const base64DataUrl = await base64Promise;
+    const base64Content = base64DataUrl.split(",")[1];
+
+    const newTab = window.open("", "_blank");
+    if (!newTab) {
+      alert("Please allow popups to export the document in a new tab.");
+      return;
+    }
+
+    newTab.document.write(`
+      <html>
+        <head>
+          <title>Exporting ${filename}</title>
+          <style>
+            body { 
+              background: #0f172a; 
+              color: #94a3b8; 
+              font-family: sans-serif; 
+              display: flex; 
+              align-items: center; 
+              justify-content: center; 
+              height: 100vh; 
+              margin: 0; 
+              text-align: center;
+            }
+            .container { padding: 20px; }
+            .spinner { 
+              border: 3px solid #1e293b; 
+              border-top: 3px solid #10b981; 
+              border-radius: 50%; 
+              width: 32px; 
+              height: 32px; 
+              animation: spin 1s linear infinite; 
+              margin: 0 auto 20px;
+            }
+            @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+            .title { font-size: 18px; font-weight: bold; color: white; margin-bottom: 8px; }
+            .status { font-size: 14px; margin-bottom: 4px; }
+            .note { font-size: 12px; color: #64748b; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="spinner"></div>
+            <div class="title">Generating Word Document</div>
+            <div class="status">Your download should start automatically from this tab.</div>
+            <div class="note">You can close this tab after the download finishes.</div>
+          </div>
+          <script>
+            try {
+              const base64 = "${base64Content}";
+              const filename = "${filename}";
+              const byteCharacters = atob(base64);
+              const byteNumbers = new Array(byteCharacters.length);
+              for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+              }
+              const byteArray = new Uint8Array(byteNumbers);
+              const blob = new Blob([byteArray], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+              const url = URL.createObjectURL(blob);
+              
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+            } catch (err) {
+              console.error("Export failed in new tab:", err);
+              document.querySelector('.status').innerText = "Download failed. Please try again.";
+              document.querySelector('.status').style.color = "#fb7185";
+            }
+          <\/script>
+        </body>
+      </html>
+    `);
+    newTab.document.close();
+  } catch (err) {
+    console.error("Failed to generate general memo:", err);
     alert("Error generating document: " + (err instanceof Error ? err.message : String(err)));
   }
 };

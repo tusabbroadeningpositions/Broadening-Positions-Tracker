@@ -2,8 +2,8 @@ import React from "react";
 import { Search, ShieldAlert, ShieldCheck, LogOut, Info, Lock } from "lucide-react";
 
 interface HeaderProps {
-  activeTab: "duties" | "expirations" | "vacancies" | "statistics" | "sr_abbreviations";
-  setActiveTab: (tab: "duties" | "expirations" | "vacancies" | "statistics" | "sr_abbreviations") => void;
+  activeTab: "duties" | "expirations" | "vacancies" | "statistics" | "sr_abbreviations" | "memo_builder";
+  setActiveTab: (tab: "duties" | "expirations" | "vacancies" | "statistics" | "sr_abbreviations" | "memo_builder") => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   isAdmin: boolean;
@@ -79,6 +79,7 @@ export default function Header({
               <option value="vacancies">Vacancies</option>
               <option value="statistics">Statistics</option>
               <option value="sr_abbreviations">SR Abbreviations</option>
+              <option value="memo_builder">Memo Builder</option>
             </select>
           </div>
 
@@ -126,13 +127,23 @@ export default function Header({
             </button>
             <button
               onClick={() => setActiveTab("sr_abbreviations")}
-              className={`pb-1 text-xs font-semibold uppercase tracking-wider transition-all duration-150 ${
+              className={`pb-1 text-xs font-semibold uppercase tracking-wider transition-all duration-150 whitespace-nowrap shrink-0 ${
                 activeTab === "sr_abbreviations"
                   ? "text-emerald-500 border-b-2 border-emerald-500"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
               SR Abbreviations
+            </button>
+            <button
+              onClick={() => setActiveTab("memo_builder")}
+              className={`pb-1 text-xs font-semibold uppercase tracking-wider transition-all duration-150 whitespace-nowrap shrink-0 ${
+                activeTab === "memo_builder"
+                  ? "text-emerald-500 border-b-2 border-emerald-500"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Memo Builder
             </button>
           </nav>
 

@@ -107,3 +107,33 @@ export interface CustomShop {
   createdAt?: string;
 }
 
+export interface MemoSubSubParagraph {
+  id: string;
+  text: string;
+}
+
+export interface MemoSubParagraph {
+  id: string;
+  text: string;
+  items: MemoSubSubParagraph[];
+}
+
+export interface MemoParagraph {
+  id: string;
+  text: string;
+  subparagraphs: MemoSubParagraph[];
+}
+
+export interface GeneralMemoData {
+  officeSymbol: string;
+  memoDate: string;
+  memoThru?: string;
+  isMemorandumForRecord: boolean;
+  memoFor: string;
+  subject: string;
+  numberSingleParagraph?: boolean;
+  paragraphs: MemoParagraph[];
+  signerNameCaps: string;
+  signerRank: string;
+  signerTitle: string;
+}

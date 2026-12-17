@@ -7,6 +7,7 @@ import VacanciesView from "./components/VacanciesView";
 import StatisticsView from "./components/StatisticsView";
 import DutyFormModal from "./components/DutyFormModal";
 import SRAbbreviationsView from "./components/SRAbbreviationsView";
+import MemoBuilderView from "./components/MemoBuilderView";
 import PasswordGate from "./components/PasswordGate";
 
 import { Duty, UpdateRequest, ShopRelationship, CustomShop } from "./types";
@@ -35,7 +36,7 @@ import { extractDraftIdFromUrl } from "./utils/shareUtils";
 export default function App() {
   const [duties, setDuties] = useState<Duty[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"duties" | "expirations" | "vacancies" | "statistics" | "sr_abbreviations">("duties");
+  const [activeTab, setActiveTab] = useState<"duties" | "expirations" | "vacancies" | "statistics" | "sr_abbreviations" | "memo_builder">("duties");
   
   // Firebase Data
   const dutiesRef = collection(db, "duties");
@@ -547,6 +548,10 @@ export default function App() {
             shopRelationships={shopRelationships}
             customShops={customShopsList}
           />
+        )}
+
+        {activeTab === "memo_builder" && (
+          <MemoBuilderView />
         )}
 
       </main>
