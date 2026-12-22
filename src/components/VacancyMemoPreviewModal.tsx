@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { X, Check, Edit3, Eye, FileText, RotateCcw } from "lucide-react";
-import { formatNumberToWord, spellOutTermYears, ensureTwoSpacesAfterSentence } from "../utils/docxExporter";
+import { formatNumberToWord, normalizeSlots, spellOutTermYears, ensureTwoSpacesAfterSentence } from "../utils/docxExporter";
 
 export type PreviewTarget =
   | { field: "positionTitle"; label: string; section: string }
@@ -41,7 +41,7 @@ interface VacancyMemoPreviewModalProps {
     positionTitle: string;
     shopName: string;
     memoDate: string;
-    slots: number;
+    slots: number | "multiple";
     tierLevel: string;
     isSpecialty: boolean;
     isCommandAppointed?: boolean;
@@ -99,14 +99,16 @@ export default function VacancyMemoPreviewModal({
 
   // Helper to build standard text for each target
   const getStandardTextForTarget = (t: PreviewTarget) => {
-    const slots = Number(memoData.slots) || 1;
+    const normalizedSlots = normalizeSlots(memoData.slots);
+    const isMultiple = normalizedSlots === "multiple";
+    const isPlural = isMultiple || normalizedSlots > 1;
     const posTitle = memoData.positionTitle || "[Position Title]";
     const shop = memoData.shopName || "[Shop Name]";
     const tier = memoData.tierLevel || "1";
     const defaultTerm = tier === "1" ? "two to five years" : tier === "2" ? "two to six years" : "three to seven years";
     const term = spellOutTermYears(memoData.termDuration || defaultTerm);
     const posTypeWord = memoData.isCommandAppointed ? "command-appointed" : "Unit";
-    const slotsWord = slots > 1 ? formatNumberToWord(slots) : "a";
+    const slotsWord = isMultiple ? "multiple" : normalizedSlots > 1 ? formatNumberToWord(normalizedSlots) : "a";
     const memoDate = memoData.memoDate || "[Memo Date]";
     const pocName = memoData.pocRankName || "[POC Rank & Name]";
     const pocEmail = memoData.pocEmail || "[poc.email@army.mil]";
@@ -136,16 +138,16 @@ export default function VacancyMemoPreviewModal({
       }
       if (memoData.isSpecialty) {
         return ensureTwoSpacesAfterSentence(`1.  The ${shop} is seeking ${
-          slots > 1 ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
-        } to fill the position${slots > 1 ? "s" : ""} of ${posTitle}.  ${
-          slots > 1 ? "These are" : "This is a"
-        } specialty ${posTypeWord} position${slots > 1 ? "s" : ""} with no term limits.`);
+          isPlural ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
+        } to fill the position${isPlural ? "s" : ""} of ${posTitle}.  ${
+          isPlural ? "These are" : "This is a"
+        } specialty ${posTypeWord} position${isPlural ? "s" : ""} with no term limits.`);
       }
       return ensureTwoSpacesAfterSentence(`1.  The ${shop} is seeking ${
-        slots > 1 ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
-      } to fill the position${slots > 1 ? "s" : ""} of ${posTitle}.  ${
-        slots > 1 ? "These are" : "This is a"
-      } Tier ${tier} ${posTypeWord} position${slots > 1 ? "s" : ""} with a term of ${term}.`);
+        isPlural ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
+      } to fill the position${isPlural ? "s" : ""} of ${posTitle}.  ${
+        isPlural ? "These are" : "This is a"
+      } Tier ${tier} ${posTypeWord} position${isPlural ? "s" : ""} with a term of ${term}.`);
     }
 
     if (t.field === "eligibility") {
@@ -205,15 +207,15 @@ export default function VacancyMemoPreviewModal({
         ? ensureTwoSpacesAfterSentence(memoData.paragraph1CustomText.trim())
         : memoData.isSpecialty
           ? `1.  The ${shop} is seeking ${
-              slots > 1 ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
-            } to fill the position${slots > 1 ? "s" : ""} of ${posTitle}.  ${
-              slots > 1 ? "These are" : "This is a"
-            } specialty ${posTypeWord} position${slots > 1 ? "s" : ""} with no term limits.`
+              isPlural ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
+            } to fill the position${isPlural ? "s" : ""} of ${posTitle}.  ${
+              isPlural ? "These are" : "This is a"
+            } specialty ${posTypeWord} position${isPlural ? "s" : ""} with no term limits.`
           : `1.  The ${shop} is seeking ${
-              slots > 1 ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
-            } to fill the position${slots > 1 ? "s" : ""} of ${posTitle}.  ${
-              slots > 1 ? "These are" : "This is a"
-            } Tier ${tier} ${posTypeWord} position${slots > 1 ? "s" : ""} with a term of ${term}.`;
+              isPlural ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
+            } to fill the position${isPlural ? "s" : ""} of ${posTitle}.  ${
+              isPlural ? "These are" : "This is a"
+            } Tier ${tier} ${posTypeWord} position${isPlural ? "s" : ""} with a term of ${term}.`;
       const p1Text = /^1\.\s*/.test(p1Raw) ? p1Raw : `1.  ${p1Raw}`;
 
       const eligibilityBlock = (memoData.eligibilityRequirements || ["SSG and above"])
@@ -331,14 +333,16 @@ export default function VacancyMemoPreviewModal({
       onUpdateField("paragraph5CustomText", "");
     }
 
-    const slots = Number(memoData.slots) || 1;
+    const normalizedSlots = normalizeSlots(memoData.slots);
+    const isMultiple = normalizedSlots === "multiple";
+    const isPlural = isMultiple || normalizedSlots > 1;
     const posTitle = memoData.positionTitle || "[Position Title]";
     const shop = memoData.shopName || "[Shop Name]";
     const tier = memoData.tierLevel || "1";
     const defaultTerm = tier === "1" ? "two to five years" : tier === "2" ? "two to six years" : "three to seven years";
     const term = spellOutTermYears(memoData.termDuration || defaultTerm);
     const posTypeWord = memoData.isCommandAppointed ? "command-appointed" : "Unit";
-    const slotsWord = slots > 1 ? formatNumberToWord(slots) : "a";
+    const slotsWord = isMultiple ? "multiple" : normalizedSlots > 1 ? formatNumberToWord(normalizedSlots) : "a";
     const pocName = memoData.pocRankName || "[POC Rank & Name]";
     const pocEmail = memoData.pocEmail || "[poc.email@army.mil]";
     const closeDate = memoData.closeDeadlineDate || "[Close Date]";
@@ -354,18 +358,18 @@ export default function VacancyMemoPreviewModal({
       if (memoData.isSpecialty) {
         setEditedParagraph(
           ensureTwoSpacesAfterSentence(`1.  The ${shop} is seeking ${
-            slots > 1 ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
-          } to fill the position${slots > 1 ? "s" : ""} of ${posTitle}. ${
-            slots > 1 ? "These are" : "This is a"
-          } specialty ${posTypeWord} position${slots > 1 ? "s" : ""} with no term limits.`)
+            isPlural ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
+          } to fill the position${isPlural ? "s" : ""} of ${posTitle}. ${
+            isPlural ? "These are" : "This is a"
+          } specialty ${posTypeWord} position${isPlural ? "s" : ""} with no term limits.`)
         );
       } else {
         setEditedParagraph(
           ensureTwoSpacesAfterSentence(`1.  The ${shop} is seeking ${
-            slots > 1 ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
-          } to fill the position${slots > 1 ? "s" : ""} of ${posTitle}. ${
-            slots > 1 ? "These are" : "This is a"
-          } Tier ${tier} ${posTypeWord} position${slots > 1 ? "s" : ""} with a term of ${term}.`)
+            isPlural ? `${slotsWord} highly motivated NCOs` : "a highly motivated NCO"
+          } to fill the position${isPlural ? "s" : ""} of ${posTitle}. ${
+            isPlural ? "These are" : "This is a"
+          } Tier ${tier} ${posTypeWord} position${isPlural ? "s" : ""} with a term of ${term}.`)
         );
       }
     } else if (target.field === "pocRankName" || target.field === "pocEmail" || target.field === "closeDeadlineDate") {

@@ -96,6 +96,15 @@ export const formatNumberToWord = (num: number): string => {
   return String(num);
 };
 
+export const isMultipleSlots = (value: unknown): boolean =>
+  typeof value === "string" && value.trim().toLowerCase() === "multiple";
+
+export const normalizeSlots = (value: unknown): number | "multiple" => {
+  if (isMultipleSlots(value)) return "multiple";
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+};
+
 export const spellOutTermYears = (term: string): string => {
   if (!term) return "";
   const words: Record<string, string> = {
@@ -351,15 +360,17 @@ export const generateVacancyMemoBlob = (draft: any): Blob => {
         const customP1Xml = `<w:p w14:paraId="2B9AC5DD" w14:textId="2D5CD86A" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr><w:t xml:space="preserve">1.  ${escapedP1}</w:t></w:r></w:p>`;
         xmlText = xmlText.replace(p1Regex, customP1Xml);
       } else {
-        const slots = draft.slots && Number(draft.slots) > 1 ? Number(draft.slots) : 1;
-        const slotsWord = slots > 1 ? formatNumberToWord(slots) : "a";
+        const normalizedSlots = normalizeSlots(draft.slots);
+        const multiple = normalizedSlots === "multiple";
+        const isPlural = multiple || normalizedSlots > 1;
+        const slotsWord = multiple ? "multiple" : normalizedSlots > 1 ? formatNumberToWord(normalizedSlots) : "a";
         const posWord = draft.isCommandAppointed ? "command-appointed" : "Unit";
         
-        if (slots > 1) {
-          const pluralP1Xml = `<w:p w14:paraId="2B9AC5DD" w14:textId="2D5CD86A" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr><w:t xml:space="preserve">1.  The [shop name] is seeking ${slotsWord} highly motivated NCOs to fill the positions of [BP title]. These are Tier [x] ${posWord} positions with a term of [x to x years].</w:t></w:r></w:p>`;
+        if (isPlural) {
+          const pluralP1Xml = `<w:p w14:paraId="2B9AC5DD" w14:textId="2D5CD86A" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr><w:t xml:space="preserve">1.  The [shop name] is seeking ${slotsWord} highly motivated NCOs to fill the positions of [BP title].  These are Tier [x] ${posWord} positions with a term of [x to x years].</w:t></w:r></w:p>`;
           xmlText = xmlText.replace(p1Regex, pluralP1Xml);
         } else if (draft.isCommandAppointed) {
-          const commandP1Xml = `<w:p w14:paraId="2B9AC5DD" w14:textId="2D5CD86A" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr><w:t xml:space="preserve">1.  The [shop name] is seeking a highly motivated NCO to fill the position of [BP title]. This is a Tier [x] command-appointed position with a term of [x to x years].</w:t></w:r></w:p>`;
+          const commandP1Xml = `<w:p w14:paraId="2B9AC5DD" w14:textId="2D5CD86A" w:rsidR="00A77B3E" w:rsidRDefault="00A11293"><w:pPr><w:suppressAutoHyphens/><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial" w:cs="Arial"/></w:rPr><w:t xml:space="preserve">1.  The [shop name] is seeking a highly motivated NCO to fill the position of [BP title].  This is a Tier [x] command-appointed position with a term of [x to x years].</w:t></w:r></w:p>`;
           xmlText = xmlText.replace(p1Regex, commandP1Xml);
         }
       }

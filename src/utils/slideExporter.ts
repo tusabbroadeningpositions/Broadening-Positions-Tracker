@@ -1,4 +1,4 @@
-import { formatNumberToWord, extractRankRequirement } from "./docxExporter";
+import { extractRankRequirement, isMultipleSlots } from "./docxExporter";
 
 export interface SlideVacancyData {
   id: string;
@@ -9,7 +9,7 @@ export interface SlideVacancyData {
   tierLevel?: string;
   isSpecialty?: boolean;
   isCommandAppointed?: boolean;
-  slots?: number;
+  slots?: number | "multiple";
   pocRankName?: string;
   pocEmail?: string;
 }
@@ -251,12 +251,13 @@ export const exportVacancyBriefingSlide = (
       ctx.fillText(tierText, 0, 4);
       ctx.restore();
 
-      // 4C. # of Positions (Simple numeral representation)
-      const slotsNum = Number(vac.slots) || 1;
+      // 4C. # of Positions
+      const multiple = isMultipleSlots(vac.slots);
+      const slotsLabel = multiple ? "Multiple" : String(Number(vac.slots) || 1);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${rowCount > 8 ? "14px" : "16px"} 'Arial', sans-serif`;
-      ctx.fillText(String(slotsNum), colPositions.slots + colWidths.slots / 2, yRow + rowHeight / 2 + 5);
+      ctx.font = `bold ${multiple ? (rowCount > 8 ? "12px" : "13.5px") : (rowCount > 8 ? "14px" : "16px")} 'Arial', sans-serif`;
+      ctx.fillText(slotsLabel, colPositions.slots + colWidths.slots / 2, yRow + rowHeight / 2 + 5);
 
       // 4D. Rank Requirement Column
       const rankReq = extractRankRequirement(vac.eligibilityRequirements);

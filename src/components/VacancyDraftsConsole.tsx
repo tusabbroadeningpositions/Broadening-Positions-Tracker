@@ -305,9 +305,9 @@ Broadening Positions Team`;
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mr-1">{draft.shopName}</span>
                         <span className="font-bold text-slate-200">{draft.positionTitle}</span>
-                        {draft.slots && Number(draft.slots) > 1 && (
+                        {draft.slots && (draft.slots === "multiple" || Number(draft.slots) > 1) && (
                           <span className="px-1.5 py-0.5 bg-emerald-950/80 text-emerald-400 border border-emerald-900 rounded font-mono text-[9px] font-bold">
-                            {draft.slots} Slots
+                            {draft.slots === "multiple" ? "Multiple Slots" : `${draft.slots} Slots`}
                           </span>
                         )}
                         {draft.isCommandAppointed && (

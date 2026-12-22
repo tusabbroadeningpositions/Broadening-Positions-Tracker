@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Duty } from "../types";
 import { X, Upload, Download, Copy, Check, FileText, Calendar, User, Phone, Mail, HelpCircle, Layers, Award, Shield, Paperclip, ArrowRight, Eye, Edit3 } from "lucide-react";
-import { downloadVacancyMemo, formatNumberToWord, spellOutTermYears } from "../utils/docxExporter";
+import { downloadVacancyMemo, formatNumberToWord, normalizeSlots, spellOutTermYears } from "../utils/docxExporter";
 import { getShareableDraftUrl } from "../utils/shareUtils";
 import VacancyMemoPreviewModal, { PreviewTarget, RANK_REQUIREMENT_OPTIONS } from "./VacancyMemoPreviewModal";
 import { parseCustomVacancyDocx, getSubparagraphDepthLevel } from "../utils/docxCustomParser";
@@ -59,7 +59,10 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
   const [positionTitle, setPositionTitle] = useState(initialDraft?.positionTitle || duty.jobTitle || "");
   const [shopName, setShopName] = useState(initialDraft?.shopName || duty.category || "");
   const [bpTitle, setBpTitle] = useState(initialDraft?.bpTitle || duty.jobTitle || "");
-  const [slots, setSlots] = useState<number>(() => (initialDraft?.slots ? Number(initialDraft.slots) : 1));
+  const [slots, setSlots] = useState<number | "multiple">(() => normalizeSlots(initialDraft?.slots));
+  const lastNumericSlotsRef = useRef<number>(
+    typeof initialDraft?.slots === "number" && initialDraft.slots >= 1 ? initialDraft.slots : 2
+  );
   const [tierLevel, setTierLevel] = useState(() => initialDraft?.tierLevel || (duty.tierLevel !== null && duty.tierLevel !== undefined ? String(duty.tierLevel) : "1"));
   const [isSpecialty, setIsSpecialty] = useState(initialDraft ? !!initialDraft.isSpecialty : (duty.specialized || false));
   const [isCommandAppointed, setIsCommandAppointed] = useState<boolean>(() => {
@@ -142,9 +145,12 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
       case "bpTitle":
         setBpTitle(value);
         break;
-      case "slots":
-        setSlots(Number(value) || 1);
+      case "slots": {
+        const next = normalizeSlots(value);
+        if (typeof next === "number") lastNumericSlotsRef.current = next;
+        setSlots(next);
         break;
+      }
       case "tierLevel":
         setTierLevel(value);
         break;
@@ -244,7 +250,11 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
         setBpTitle(parsed.positionTitle);
       }
       if (parsed.shopName) setShopName(parsed.shopName);
-      if (parsed.slots) setSlots(parsed.slots);
+      if (parsed.slots !== undefined) {
+        const nextSlots = normalizeSlots(parsed.slots);
+        if (typeof nextSlots === "number") lastNumericSlotsRef.current = nextSlots;
+        setSlots(nextSlots);
+      }
       if (parsed.tierLevel) setTierLevel(parsed.tierLevel);
       if (parsed.isSpecialty !== undefined) setIsSpecialty(parsed.isSpecialty);
       if (parsed.isCommandAppointed !== undefined) setIsCommandAppointed(parsed.isCommandAppointed);
@@ -306,7 +316,7 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
         positionTitle: positionTitle.trim(),
         shopName: shopName.trim(),
         bpTitle: bpTitle.trim(),
-        slots: Number(slots) || 1,
+        slots: normalizeSlots(slots),
         tierLevel: tierLevel.trim(),
         isSpecialty: !!isSpecialty,
         isCommandAppointed: !!isCommandAppointed,
@@ -393,7 +403,7 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
       normalize(positionTitle) !== normalize(initialDraft?.positionTitle || duty.jobTitle || "") ||
       normalize(shopName) !== normalize(initialDraft?.shopName || duty.category || "") ||
       normalize(bpTitle) !== normalize(initialDraft?.bpTitle || duty.jobTitle || "") ||
-      (Number(slots) || 1) !== (initialDraft?.slots ? Number(initialDraft.slots) : 1) ||
+      normalizeSlots(slots) !== normalizeSlots(initialDraft?.slots) ||
       normalize(tierLevel) !== normalize(initialDraft?.tierLevel || (duty.tierLevel !== null && duty.tierLevel !== undefined ? String(duty.tierLevel) : "1")) ||
       (!!isSpecialty) !== (initialDraft ? !!isSpecialty : (duty.specialized || false)) ||
       (!!isCommandAppointed) !== (initialDraft ? !!initialDraft.isCommandAppointed : false) ||
@@ -426,7 +436,7 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
         positionTitle: positionTitle.trim(),
         shopName: shopName.trim(),
         bpTitle: bpTitle.trim(),
-        slots: Number(slots) || 1,
+        slots: normalizeSlots(slots),
         tierLevel: tierLevel.trim(),
         isSpecialty: !!isSpecialty,
         isCommandAppointed: !!isCommandAppointed,
@@ -504,7 +514,7 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
       positionTitle,
       shopName,
       bpTitle,
-      slots: Number(slots) || 1,
+      slots: normalizeSlots(slots),
       tierLevel,
       termDuration,
       isSpecialty,
@@ -845,7 +855,11 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
                             <label className="block text-xs font-semibold text-slate-400">
                               <span>Open Slots / Vacancies</span>
                               <span className="ml-2 text-[10px] text-emerald-400/90 font-mono font-medium">
-                                ({slots === 1 ? "1 Position" : `${slots} Positions Available`})
+                                ({slots === "multiple"
+                                  ? "Multiple Positions Available"
+                                  : slots === 1
+                                  ? "1 Position"
+                                  : `${slots} Positions Available`})
                               </span>
                             </label>
                             <button
@@ -865,22 +879,36 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
                             </button>
                           </div>
                           <div className="flex items-center gap-2">
-                            <input
-                              type="number"
-                              min={1}
-                              max={50}
-                              value={slots}
-                              onChange={(e) => {
-                                const val = parseInt(e.target.value, 10);
-                                setSlots(isNaN(val) || val < 1 ? 1 : val);
-                              }}
-                              className="w-full text-sm bg-slate-950 border border-slate-800 rounded px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono"
-                            />
+                            {slots === "multiple" ? (
+                              <div className="w-full text-sm bg-emerald-950/30 border border-emerald-500/40 rounded px-3 py-2 text-emerald-300 font-medium">
+                                Multiple
+                              </div>
+                            ) : (
+                              <input
+                                type="number"
+                                min={1}
+                                max={50}
+                                value={slots}
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value, 10);
+                                  const next = isNaN(val) || val < 1 ? 1 : val;
+                                  lastNumericSlotsRef.current = next;
+                                  setSlots(next);
+                                }}
+                                className="w-full text-sm bg-slate-950 border border-slate-800 rounded px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono"
+                              />
+                            )}
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 type="button"
-                                onClick={() => setSlots((prev) => Math.max(1, prev - 1))}
-                                disabled={slots <= 1}
+                                onClick={() =>
+                                  setSlots((prev) => {
+                                    const next = typeof prev === "number" ? Math.max(1, prev - 1) : 1;
+                                    lastNumericSlotsRef.current = next;
+                                    return next;
+                                  })
+                                }
+                                disabled={slots === "multiple" || slots <= 1}
                                 className="w-8 h-9.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-white rounded text-xs font-bold transition flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                                 title="Decrease slot count"
                               >
@@ -888,11 +916,38 @@ export default function VacancyAnnouncementModal({ duty, onClose, initialDraft }
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setSlots((prev) => prev + 1)}
-                                className="w-8 h-9.5 bg-slate-800 hover:bg-slate-700 text-white rounded text-xs font-bold transition flex items-center justify-center cursor-pointer"
+                                onClick={() =>
+                                  setSlots((prev) => {
+                                    const next = typeof prev === "number" ? prev + 1 : 2;
+                                    lastNumericSlotsRef.current = next;
+                                    return next;
+                                  })
+                                }
+                                disabled={slots === "multiple"}
+                                className="w-8 h-9.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-white rounded text-xs font-bold transition flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                                 title="Increase slot count"
                               >
                                 +
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={slots === "multiple"}
+                                onClick={() => {
+                                  if (slots === "multiple") {
+                                    setSlots(lastNumericSlotsRef.current || 1);
+                                  } else {
+                                    lastNumericSlotsRef.current = slots;
+                                    setSlots("multiple");
+                                  }
+                                }}
+                                className={`h-9.5 px-2.5 rounded text-xs font-semibold border transition cursor-pointer ${
+                                  slots === "multiple"
+                                    ? "bg-emerald-500 text-slate-950 border-emerald-400 hover:bg-emerald-400"
+                                    : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+                                }`}
+                                title="Select Multiple if exact number of open slots is undecided"
+                              >
+                                Multiple
                               </button>
                             </div>
                           </div>

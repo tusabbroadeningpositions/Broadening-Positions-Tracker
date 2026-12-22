@@ -74,7 +74,7 @@ export interface VacancyDraft {
   positionTitle: string;
   shopName: string;
   bpTitle?: string;
-  slots?: number;
+  slots?: number | "multiple";
   tierLevel?: string;
   isSpecialty?: boolean;
   isCommandAppointed?: boolean;

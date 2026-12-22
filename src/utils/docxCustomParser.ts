@@ -5,7 +5,7 @@ export interface ParsedDocxResult {
   positionTitle?: string;
   shopName?: string;
   bpTitle?: string;
-  slots?: number;
+  slots?: number | "multiple";
   tierLevel?: string;
   isSpecialty?: boolean;
   isCommandAppointed?: boolean;
@@ -296,10 +296,13 @@ export async function parseCustomVacancyDocx(file: File): Promise<ParsedDocxResu
     }
 
     // Slots / Position count
+    const multipleMatch = p1Text.match(/\b(multiple|several)\s+(?:highly motivated NCOs|positions|vacancies|slots)/i);
     const slotsMatch =
       p1Text.match(/(\d+)\s+(?:highly motivated NCOs|positions|vacancies|slots)/i) ||
       p1Text.match(/(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:highly motivated NCOs|positions|vacancies|slots)/i);
-    if (slotsMatch) {
+    if (multipleMatch) {
+      result.slots = "multiple";
+    } else if (slotsMatch) {
       const valStr = slotsMatch[1].toLowerCase();
       const wordToNum: Record<string, number> = {
         one: 1,
