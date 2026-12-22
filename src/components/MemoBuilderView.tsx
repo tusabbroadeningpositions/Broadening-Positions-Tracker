@@ -144,10 +144,16 @@ export default function MemoBuilderView() {
         idx === pIdx
           ? {
               ...p,
-              subparagraphs: [
-                ...p.subparagraphs,
-                { id: makeId(), text: "", items: [] },
-              ],
+              subparagraphs:
+                p.subparagraphs.length === 0
+                  ? [
+                      { id: makeId(), text: "", items: [] },
+                      { id: makeId(), text: "", items: [] },
+                    ]
+                  : [
+                      ...p.subparagraphs,
+                      { id: makeId(), text: "", items: [] },
+                    ],
             }
           : p
       ),
@@ -189,14 +195,17 @@ export default function MemoBuilderView() {
     clearFeedback();
     setMemo((prev) => ({
       ...prev,
-      paragraphs: prev.paragraphs.map((p, idx) =>
-        idx === pIdx
-          ? {
-              ...p,
-              subparagraphs: p.subparagraphs.filter((_, j) => j !== sIdx),
-            }
-          : p
-      ),
+      paragraphs: prev.paragraphs.map((p, idx) => {
+        if (idx !== pIdx) return p;
+        // AR 25-50 requires at least two subparagraphs (a. and b.); removing one of two removes both.
+        if (p.subparagraphs.length <= 2) {
+          return { ...p, subparagraphs: [] };
+        }
+        return {
+          ...p,
+          subparagraphs: p.subparagraphs.filter((_, j) => j !== sIdx),
+        };
+      }),
     }));
   };
 
@@ -629,7 +638,7 @@ export default function MemoBuilderView() {
                           className="inline-flex items-center gap-1 px-2.5 py-1 ml-1 text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded transition-colors cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
-                          Add Subparagraph ({indexToSubparagraphLetter(para.subparagraphs.length)}.)
+                          Add {para.subparagraphs.length === 0 ? "Subparagraphs (a. & b.)" : `Subparagraph (${indexToSubparagraphLetter(para.subparagraphs.length)}.)`}
                         </button>
                         <button
                           type="button"
@@ -695,7 +704,11 @@ export default function MemoBuilderView() {
                                   <button
                                     type="button"
                                     onClick={() => removeSubparagraph(pIdx, sIdx)}
-                                    title="Remove subparagraph"
+                                    title={
+                                      para.subparagraphs.length <= 2
+                                        ? "Remove subparagraphs a. and b. (AR 25-50 requires at least two)"
+                                        : "Remove subparagraph"
+                                    }
                                     className="p-1 ml-1 rounded text-slate-500 hover:text-rose-400 hover:bg-slate-800 cursor-pointer transition-colors"
                                   >
                                     <Trash2 className="w-3 h-3" />
@@ -707,7 +720,11 @@ export default function MemoBuilderView() {
                                 rows={2}
                                 value={sub.text}
                                 onChange={(e) => updateSubparagraphText(pIdx, sIdx, e.target.value)}
-                                placeholder={`Enter Subparagraph ${letter}. text...`}
+                                placeholder={
+                                  sIdx === 1
+                                    ? 'Enter Subparagraph b. text (AR 25-50 requires at least two subparagraphs — if there is an "a.", there must also be a "b.")...'
+                                    : `Enter Subparagraph ${letter}. text...`
+                                }
                                 className="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-xs text-white focus:outline-none focus:border-emerald-500 placeholder:text-slate-500 leading-relaxed"
                               />
 
